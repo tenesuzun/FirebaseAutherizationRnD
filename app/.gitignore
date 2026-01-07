@@ -59,3 +59,7 @@ captures/
 .DS_Store
 Thumbs.db
 /debug/output-metadata.json
+
+
+google-services.json
+app/google-services.json
