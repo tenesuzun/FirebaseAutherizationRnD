@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
 
 class LoginViewModel(
     private val repo: AuthRepository,
@@ -16,6 +18,25 @@ class LoginViewModel(
 
     private val _uiState = MutableStateFlow(LoginUIState())
     val uiState = _uiState.asStateFlow()
+
+    init {
+        val u = repo.currentUser()
+        _uiState.update { s ->
+            if (u == null) s else s.copy(
+                isLoggedIn = true,
+                lastProvider = "auto_session",
+                lastStatus = "SUCCESS",
+                message = "Oturum bulundu (auto login)",
+                uid = u.uid,
+                email = u.email,
+                displayName = u.displayName,
+                photoUrl = u.photoUrl?.toString(),
+                providers = u.providerData.mapNotNull { it.providerId }.distinct(),
+                isAnonymous = u.isAnonymous
+            )
+        }
+    }
+
 
     fun onGoogleClick(activity: Activity) = viewModelScope.launch {
         _uiState.update {
@@ -106,23 +127,52 @@ class LoginViewModel(
     }
 
     fun signOut(activity: Activity) = viewModelScope.launch {
-        _uiState.update { it.copy(loading = true, error = null, message = "Çıkış yapılıyor...") }
-
+        _uiState.update { it.copy(loading = true, error = null, lastProvider = "signOut", message = "Logout...") }
         repo.signOut(activity)
             .onSuccess {
-                _uiState.update {
-                    LoginUIState(
+                _uiState.update { LoginUIState(lastProvider = "signOut", lastStatus = "SUCCESS", message = "Logout OK ✅") }
+            }
+            .onFailure { e ->
+                _uiState.update { it.copy(loading = false, lastStatus = "FAIL", error = e.message, message = "Logout FAIL ❌") }
+            }
+    }
+
+    fun signOutWithoutActivity() {
+        // Firebase signOut
+        com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+        _uiState.value = LoginUIState(lastProvider = "signOut", lastStatus = "SUCCESS", message = "Logout OK ✅")
+    }
+
+    fun refreshUser() = viewModelScope.launch {
+        val u = repo.currentUser()
+        if (u == null) {
+            _uiState.update { it.copy(isLoggedIn = false, message = "User null") }
+            return@launch
+        }
+
+        _uiState.update { it.copy(loading = true, message = "Reload...") }
+
+        runCatching { u.reload().await() }
+            .onSuccess {
+                val updated = repo.currentUser()
+                _uiState.update { s ->
+                    s.copy(
                         loading = false,
-                        isLoggedIn = false,
-                        lastProvider = "signOut",
                         lastStatus = "SUCCESS",
-                        message = "Logout OK ✅"
+                        message = "Reload OK ✅",
+                        uid = updated?.uid,
+                        email = updated?.email,
+                        displayName = updated?.displayName,
+                        photoUrl = updated?.photoUrl?.toString(),
+                        providers = updated?.providerData?.mapNotNull { it.providerId }?.distinct().orEmpty(),
+                        isAnonymous = updated?.isAnonymous ?: false,
+                        isLoggedIn = updated != null
                     )
                 }
             }
             .onFailure { e ->
                 _uiState.update { s ->
-                    s.copy(loading = false, lastStatus = "FAIL", error = e.message, message = "Logout FAIL ❌")
+                    s.copy(loading = false, lastStatus = "FAIL", error = e.message, message = "Reload FAIL ❌")
                 }
             }
     }

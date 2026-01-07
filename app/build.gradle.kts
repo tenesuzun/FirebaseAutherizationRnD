@@ -56,11 +56,13 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // Play Services
+    implementation(libs.kotlinx.coroutines.play.services)
+
     // Firebase
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.auth)
-//    implementation(libs.firebase.auth.ktx)
 
     // Google sign-in
     implementation(libs.androidx.credentials)

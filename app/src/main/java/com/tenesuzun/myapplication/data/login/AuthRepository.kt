@@ -4,16 +4,13 @@ import android.app.Activity
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
-import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import com.tenesuzun.myapplication.R
+import kotlinx.coroutines.tasks.await
 
 class AuthRepository(
     private val auth: FirebaseAuth,
@@ -28,10 +25,12 @@ class AuthRepository(
         val googleIdOption = GetGoogleIdOption.Builder()
             .setServerClientId(activity.getString(R.string.default_web_client_id))
             .setFilterByAuthorizedAccounts(false)
+            .setAutoSelectEnabled(false)
             .build()
 
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(googleIdOption)
+            .setPreferImmediatelyAvailableCredentials(false)
             .build()
 
         val result = credentialManager.getCredential(activity, request)
@@ -47,9 +46,7 @@ class AuthRepository(
         } else {
             // zaten loginli -> link (duplicate önleme)
             val alreadyLinked = current.providerData.any { it.providerId == "google.com" }
-            if (!alreadyLinked) {
-                current.linkWithCredential(firebaseCredential).await()
-            }
+            if (!alreadyLinked) current.linkWithCredential(firebaseCredential).await()
         }
     }
 
@@ -69,10 +66,3 @@ class AuthRepository(
         credentialManager.clearCredentialState(ClearCredentialStateRequest())
     }
 }
-
-private suspend fun <T> Task<T>.await(): T =
-    suspendCancellableCoroutine { cont ->
-        addOnSuccessListener { cont.resume(it) }
-        addOnFailureListener { cont.resumeWithException(it) }
-        addOnCanceledListener { cont.cancel() }
-    }

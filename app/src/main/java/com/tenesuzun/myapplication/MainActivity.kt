@@ -24,10 +24,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
+                val navController = rememberNavController()
+
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     innerPadding.calculateTopPadding() // error vermesin diye
 
-                    AppNavGraph(navController = rememberNavController())
+                    AppNavGraph(navController = navController)
                 }
             }
         }
