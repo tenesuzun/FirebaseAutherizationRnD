@@ -1,32 +1,71 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.tenesuzun.myapplication.ui.screen.login
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.tenesuzun.myapplication.R
+import com.tenesuzun.myapplication.domain.findActivity
 
 @Composable
 fun LoginScreen(
     modifier: Modifier = Modifier,
+    viewModel: LoginViewModel,
+    onLoginSuccess: () -> Unit,
 ) {
     val bgTop = Color(0xFFF3DFC6)     // warm beige
     val bgBottom = Color(0xFFD8CFF7)  // light purple
@@ -39,33 +78,71 @@ fun LoginScreen(
                     colors = listOf(bgTop, bgBottom)
                 )
             )
+            .statusBarsPadding()
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
-        LoginCard()
+        LoginCard(viewModel = viewModel, onLoginSuccess = onLoginSuccess)
     }
 }
 
 @Composable
-private fun LoginCard() {
-    var email by rememberSaveable { mutableStateOf("loisbecket@gmail.com") }
-    var password by rememberSaveable { mutableStateOf("12345678") }
+private fun LoginCard(
+    viewModel: LoginViewModel,
+    onLoginSuccess: () -> Unit
+) {
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
     var rememberMe by rememberSaveable { mutableStateOf(false) }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+
+    val scrollState = rememberScrollState()
 
     val cardShape = RoundedCornerShape(24.dp)
     val fieldShape = RoundedCornerShape(16.dp)
 
+    // theme ile daha uyumlu border/outline
+    val cardBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val fieldBorder = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+
+    // Activity viewmodel'da field olarak tutulmayacak. Google signin Api'si activity değil context alırsa activity yok diye hata verebilir.
+    /**
+     * Google login / Credential Manager gibi akışlar:
+     *
+     * UI gösterir (hesap seçici, consent vs.)
+     *
+     * Activity lifecycle’ına ve window token’a ihtiyaç duyar
+     *
+     * Bu yüzden çoğu API Activity ister. Context verirsen:
+     *
+     * ya zaten compile etmez
+     *
+     * ya da runtime’da “no Activity found / needs Activity context” gibi patlar.
+     *
+     * Kural: UI/permission/credential/intent sonucu dönen akışlar → Activity (veya en azından UI Context) ister.
+     */
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+
+    val state by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn) onLoginSuccess()
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .widthIn(max = 420.dp),
+            .widthIn(max = 420.dp)
+            .border(1.dp, cardBorder, cardShape),
         shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = Color(0xCCFFFFFF)), // slight translucent
+        colors = CardDefaults.cardColors(containerColor = Color(0xCCFFFFFF)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -85,7 +162,7 @@ private fun LoginCard() {
             Text(
                 text = "Login",
                 style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
-                color = Color(0xFF111827)
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(Modifier.height(8.dp))
@@ -93,12 +170,11 @@ private fun LoginCard() {
             Text(
                 text = "Enter your email and password to log in",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF6B7280)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(22.dp))
 
-            // Email
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
@@ -108,8 +184,8 @@ private fun LoginCard() {
                 leadingIcon = { Icon(Icons.Outlined.MailOutline, contentDescription = null) },
                 placeholder = { Text("Email") },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFFE5E7EB),
-                    unfocusedBorderColor = Color(0xFFE5E7EB),
+                    focusedBorderColor = fieldBorder,
+                    unfocusedBorderColor = fieldBorder,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White
                 )
@@ -117,7 +193,6 @@ private fun LoginCard() {
 
             Spacer(Modifier.height(12.dp))
 
-            // Password
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
@@ -128,7 +203,10 @@ private fun LoginCard() {
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
-                            painter = if (passwordVisible) painterResource(R.drawable.ic_visibility_on) else painterResource(R.drawable.ic_visibility_off),
+                            painter = if (passwordVisible)
+                                painterResource(R.drawable.ic_visibility_on)
+                            else
+                                painterResource(R.drawable.ic_visibility_off),
                             contentDescription = null
                         )
                     }
@@ -136,8 +214,8 @@ private fun LoginCard() {
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 placeholder = { Text("Password") },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFFE5E7EB),
-                    unfocusedBorderColor = Color(0xFFE5E7EB),
+                    focusedBorderColor = fieldBorder,
+                    unfocusedBorderColor = fieldBorder,
                     focusedContainerColor = Color.White,
                     unfocusedContainerColor = Color.White
                 )
@@ -160,7 +238,7 @@ private fun LoginCard() {
                     Text(
                         text = "Remember me",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF6B7280)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -175,9 +253,8 @@ private fun LoginCard() {
 
             Spacer(Modifier.height(14.dp))
 
-            // Primary button (blue, rounded)
             Button(
-                onClick = { /* no-op */ },
+                onClick = { viewModel.onEmailLoginClick(email, password) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
@@ -192,23 +269,21 @@ private fun LoginCard() {
 
             Spacer(Modifier.height(18.dp))
 
-            // Divider "Or login with"
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Divider(modifier = Modifier.weight(1f), color = Color(0xFFE5E7EB))
+                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 Text(
                     text = "  Or login with  ",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF6B7280)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Divider(modifier = Modifier.weight(1f), color = Color(0xFFE5E7EB))
+                HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // Social buttons row (Google left, Instagram right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -216,10 +291,10 @@ private fun LoginCard() {
                 SocialOutlinedButton(
                     text = "Google",
                     modifier = Modifier.weight(1f),
-                    onClick = { /* no-op */ }
+                    onClick = { activity?.let { viewModel.onGoogleClick(activity = activity) } }
                 )
                 SocialOutlinedButton(
-                    text = "Instagram",
+                    text = "Facebook",
                     modifier = Modifier.weight(1f),
                     onClick = { /* no-op */ }
                 )
@@ -227,14 +302,11 @@ private fun LoginCard() {
 
             Spacer(Modifier.height(18.dp))
 
-            // Footer: Don't have account? Sign Up
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Don’t have an account? ",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF6B7280)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { /* no-op */ }, contentPadding = PaddingValues(0.dp)) {
                     Text(
@@ -256,26 +328,16 @@ private fun SocialOutlinedButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier
-            .height(54.dp),
+        modifier = modifier.height(54.dp),
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
-        border = ButtonDefaults.outlinedButtonBorder.copy(width = 1.dp),
+        border = ButtonDefaults.outlinedButtonBorder(enabled = true).copy(width = 1.dp),
         contentPadding = PaddingValues(horizontal = 12.dp)
     ) {
-        // Buraya sonra ikon koyarsın (Image/Icon)
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = Color(0xFF111827)
+            color = MaterialTheme.colorScheme.onSurface
         )
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
-@Composable
-private fun PreviewLoginScreen() {
-    MaterialTheme {
-        LoginScreen()
     }
 }

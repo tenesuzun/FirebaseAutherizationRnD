@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.compose.rememberNavController
+import com.tenesuzun.myapplication.ui.navigation.AppNavGraph
 import com.tenesuzun.myapplication.ui.screen.login.LoginScreen
 import com.tenesuzun.myapplication.ui.theme.MyApplicationTheme
 
@@ -24,7 +27,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     innerPadding.calculateTopPadding() // error vermesin diye
 
-                    LoginScreen()
+                    AppNavGraph(navController = rememberNavController())
                 }
             }
         }

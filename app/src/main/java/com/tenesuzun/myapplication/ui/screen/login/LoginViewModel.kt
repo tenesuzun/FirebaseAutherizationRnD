@@ -1,0 +1,129 @@
+package com.tenesuzun.myapplication.ui.screen.login
+
+import android.app.Activity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
+import com.tenesuzun.myapplication.data.login.AuthRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class LoginViewModel(
+    private val repo: AuthRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(LoginUIState())
+    val uiState = _uiState.asStateFlow()
+
+    fun onGoogleClick(activity: Activity) = viewModelScope.launch {
+        _uiState.update {
+            it.copy(
+                loading = true,
+                error = null,
+                lastProvider = "google",
+                lastStatus = null,
+                message = "Google login başlatıldı..."
+            )
+        }
+
+        repo.signInWithGoogle(activity)
+            .onSuccess {
+                val u = repo.currentUser()
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        isLoggedIn = (u != null),
+                        lastStatus = "SUCCESS",
+                        message = if (u != null) "Google ile giriş OK ✅ (Firebase user bulundu)" else "Giriş OK ama user null?",
+                        uid = u?.uid,
+                        email = u?.email,
+                        displayName = u?.displayName,
+                        photoUrl = u?.photoUrl?.toString(),
+                        providers = u?.providerData?.mapNotNull { it.providerId }?.distinct().orEmpty(),
+                        isAnonymous = u?.isAnonymous ?: false
+                    )
+                }
+            }
+            .onFailure { e ->
+                val msg = when (e) {
+                    is FirebaseAuthUserCollisionException ->
+                        "Bu Google hesabı başka bir Firebase hesabına bağlı (collision). Önce o hesapla giriş yapıp Google’u LINK etmelisin."
+                    else -> e.message ?: "Bilinmeyen hata"
+                }
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        isLoggedIn = repo.currentUser() != null,
+                        lastStatus = "FAIL",
+                        error = msg,
+                        message = "Google login FAIL ❌"
+                    )
+                }
+            }
+    }
+
+    fun onEmailLoginClick(email: String, password: String) = viewModelScope.launch {
+        _uiState.update {
+            it.copy(
+                loading = true,
+                error = null,
+                lastProvider = "email",
+                lastStatus = null,
+                message = "Email login başlatıldı..."
+            )
+        }
+
+        repo.signInWithEmail(email, password)
+            .onSuccess {
+                val u = repo.currentUser()
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        isLoggedIn = (u != null),
+                        lastStatus = "SUCCESS",
+                        message = if (u != null) "Email ile giriş OK ✅" else "Giriş OK ama user null?",
+                        uid = u?.uid,
+                        email = u?.email,
+                        displayName = u?.displayName,
+                        photoUrl = u?.photoUrl?.toString(),
+                        providers = u?.providerData?.mapNotNull { it.providerId }?.distinct().orEmpty(),
+                        isAnonymous = u?.isAnonymous ?: false
+                    )
+                }
+            }
+            .onFailure { e ->
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        lastStatus = "FAIL",
+                        error = e.message,
+                        message = "Email login FAIL ❌"
+                    )
+                }
+            }
+    }
+
+    fun signOut(activity: Activity) = viewModelScope.launch {
+        _uiState.update { it.copy(loading = true, error = null, message = "Çıkış yapılıyor...") }
+
+        repo.signOut(activity)
+            .onSuccess {
+                _uiState.update {
+                    LoginUIState(
+                        loading = false,
+                        isLoggedIn = false,
+                        lastProvider = "signOut",
+                        lastStatus = "SUCCESS",
+                        message = "Logout OK ✅"
+                    )
+                }
+            }
+            .onFailure { e ->
+                _uiState.update { s ->
+                    s.copy(loading = false, lastStatus = "FAIL", error = e.message, message = "Logout FAIL ❌")
+                }
+            }
+    }
+}
