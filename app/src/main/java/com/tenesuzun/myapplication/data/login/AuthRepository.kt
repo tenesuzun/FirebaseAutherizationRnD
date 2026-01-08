@@ -11,10 +11,16 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.tenesuzun.myapplication.R
 import kotlinx.coroutines.tasks.await
+import com.facebook.FacebookSdk;
+import com.facebook.appevents.AppEventsLogger;
+import com.google.firebase.auth.FacebookAuthProvider
+
 
 class AuthRepository(
     private val auth: FirebaseAuth,
 ) {
+    fun currentUser(): FirebaseUser? = auth.currentUser
+
     /**
      * KURAL: Eğer kullanıcı zaten login ise -> Google credential'ı aynı kullanıcıya LINK et.
      * Böylece duplicate (ayrı UID) oluşmaz.
@@ -50,6 +56,18 @@ class AuthRepository(
         }
     }
 
+    suspend fun signInWithFacebook(accessToken: String): Result<Unit> = runCatching {
+        val credential = FacebookAuthProvider.getCredential(accessToken)
+
+        val current = auth.currentUser
+        if (current == null) {
+            auth.signInWithCredential(credential).await()
+        } else {
+            val alreadyLinked = current.providerData.any { it.providerId == "facebook.com" }
+            if (!alreadyLinked) current.linkWithCredential(credential).await()
+        }
+    }
+
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         auth.signInWithEmailAndPassword(email, password).await()
     }
@@ -58,10 +76,9 @@ class AuthRepository(
         auth.createUserWithEmailAndPassword(email, password).await()
     }
 
-    fun currentUser(): FirebaseUser? = auth.currentUser
-
     suspend fun signOut(activity: Activity): Result<Unit> = runCatching {
         auth.signOut()
+        FacebookLoginHelper.logoutFacebook() // facebook oturumu da temizlenmiş olacak
         val credentialManager = CredentialManager.create(activity)
         credentialManager.clearCredentialState(ClearCredentialStateRequest())
     }

@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import com.facebook.FacebookSdk;
+import com.facebook.appevents.AppEventsLogger;
+
 
 
 class LoginViewModel(
@@ -84,6 +87,71 @@ class LoginViewModel(
                 }
             }
     }
+
+    fun onFacebookAccessToken(accessToken: String) = viewModelScope.launch {
+        _uiState.update {
+            it.copy(
+                loading = true,
+                error = null,
+                lastProvider = "facebook",
+                lastStatus = null,
+                message = "Facebook login devam ediyor..."
+            )
+        }
+
+        repo.signInWithFacebook(accessToken)
+            .onSuccess {
+                val u = repo.currentUser()
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        isLoggedIn = (u != null),
+                        lastStatus = "SUCCESS",
+                        message = if (u != null) "Facebook ile giriş başarılı" else "Giriş başarılı ama user null?",
+                        uid = u?.uid,
+                        email = u?.email,
+                        displayName = u?.displayName,
+                        photoUrl = u?.photoUrl?.toString(),
+                        providers = u?.providerData?.mapNotNull { it.providerId }?.distinct().orEmpty(),
+                        isAnonymous = u?.isAnonymous ?: false
+                    )
+                }
+            }
+            .onFailure { e ->
+                _uiState.update { s ->
+                    s.copy(
+                        loading = false,
+                        lastStatus = "FAIL",
+                        error = e.message,
+                        message = "Facebook login başarısız"
+                    )
+                }
+            }
+    }
+
+    fun onFacebookCanceled() {
+        _uiState.update {
+            it.copy(
+                loading = false,
+                lastProvider = "facebook",
+                lastStatus = "CANCEL",
+                message = "Facebook login iptal edildi"
+            )
+        }
+    }
+
+    fun onFacebookError(msg: String) {
+        _uiState.update {
+            it.copy(
+                loading = false,
+                lastProvider = "facebook",
+                lastStatus = "FAIL",
+                error = msg,
+                message = "Facebook login başarısız"
+            )
+        }
+    }
+
 
     fun onEmailLoginClick(email: String, password: String) = viewModelScope.launch {
         _uiState.update {
@@ -175,5 +243,9 @@ class LoginViewModel(
                     s.copy(loading = false, lastStatus = "FAIL", error = e.message, message = "Reload FAIL ❌")
                 }
             }
+    }
+
+    fun setMessage(msg: String) {
+        _uiState.update { it.copy(message = msg, error = null) }
     }
 }

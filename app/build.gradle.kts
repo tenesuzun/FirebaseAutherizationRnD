@@ -70,7 +70,8 @@ dependencies {
     implementation(libs.googleid)
 
     // Facebook
-    implementation(libs.facebook.android.sdk)
+//    implementation(libs.facebook.android.sdk)
+    implementation(libs.bundles.facebook.auth)
 
     // Navigation
     implementation(libs.androidx.navigation.compose)

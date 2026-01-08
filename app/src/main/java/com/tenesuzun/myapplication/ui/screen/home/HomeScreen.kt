@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tenesuzun.myapplication.domain.findActivity
+import com.tenesuzun.myapplication.ui.screen.login.LoginUIState
 import com.tenesuzun.myapplication.ui.screen.login.LoginViewModel
 
 @Composable
@@ -53,7 +54,7 @@ fun HomeScreen(
 @Composable
 private fun HomeCard(
     viewModel: LoginViewModel,
-    state: com.tenesuzun.myapplication.ui.screen.login.LoginUIState,
+    state: LoginUIState,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }

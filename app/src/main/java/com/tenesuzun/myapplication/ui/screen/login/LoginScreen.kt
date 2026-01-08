@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,8 +59,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.facebook.CallbackManager
+import com.facebook.FacebookCallback
+import com.facebook.FacebookException
+import com.facebook.login.LoginResult
+import com.facebook.login.widget.LoginButton
 import com.tenesuzun.myapplication.R
 import com.tenesuzun.myapplication.domain.findActivity
+import com.tenesuzun.myapplication.data.login.FacebookLoginHelper
 
 @Composable
 fun LoginScreen(
@@ -69,6 +77,9 @@ fun LoginScreen(
 ) {
     val bgTop = Color(0xFFF3DFC6)     // warm beige
     val bgBottom = Color(0xFFD8CFF7)  // light purple
+
+    // Facebook için
+    val callbackManager = remember { CallbackManager.Factory.create() }
 
     Box(
         modifier = modifier
@@ -83,14 +94,15 @@ fun LoginScreen(
             .padding(horizontal = 16.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center
     ) {
-        LoginCard(viewModel = viewModel, onLoginSuccess = onLoginSuccess)
+        LoginCard(viewModel = viewModel, onLoginSuccess = onLoginSuccess, callbackManager = callbackManager)
     }
 }
 
 @Composable
 private fun LoginCard(
     viewModel: LoginViewModel,
-    onLoginSuccess: () -> Unit
+    onLoginSuccess: () -> Unit,
+    callbackManager: CallbackManager = remember { CallbackManager.Factory.create() }
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -129,6 +141,19 @@ private fun LoginCard(
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) onLoginSuccess()
+    }
+
+    if (state.loading) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+    }
+    state.message?.let {
+        Text(it, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(6.dp))
+    }
+    state.error?.let {
+        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(6.dp))
     }
 
     Card(
@@ -293,10 +318,33 @@ private fun LoginCard(
                     modifier = Modifier.weight(1f),
                     onClick = { activity?.let { viewModel.onGoogleClick(activity = activity) } }
                 )
+//                FacebookLoginButtonWrapper(
+//                    modifier = Modifier.weight(1f),
+//                    callbackManager = callbackManager,
+//                    onLoginSuccess = { loginResult ->
+//                        viewModel.onFacebookLoginSuccess(loginResult)
+//                    },
+//                    onLoginError = { error ->
+//                        viewModel.onFacebookLoginError(error)
+//                    },
+//                    onLoginCancel = {
+//                        viewModel.onFacebookLoginCancel()
+//                    }
+//                )
                 SocialOutlinedButton(
                     text = "Facebook",
                     modifier = Modifier.weight(1f),
-                    onClick = { /* no-op */ }
+                    onClick = {
+                        val a = activity ?: return@SocialOutlinedButton
+                        viewModel.setMessage("Facebook Login Başlatıldı")
+
+                        FacebookLoginHelper.startLogin(
+                            activity = a,
+                            onToken = { token -> viewModel.onFacebookAccessToken(token) },
+                            onCancel = { viewModel.onFacebookCanceled() },
+                            onError = { e -> viewModel.onFacebookError(e.message ?: "Facebook error") }
+                        )
+                    }
                 )
             }
 
@@ -340,4 +388,38 @@ private fun SocialOutlinedButton(
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+@Composable
+private fun FacebookLoginButtonWrapper(
+    modifier: Modifier = Modifier,
+    callbackManager: CallbackManager,
+    onLoginSuccess: (LoginResult) -> Unit,
+    onLoginError: (FacebookException) -> Unit,
+    onLoginCancel: () -> Unit
+) {
+    AndroidView(
+        modifier = modifier.height(54.dp),
+        factory = { context ->
+            LoginButton(context).apply {
+                // Set permissions
+                setPermissions("email", "public_profile")
+
+                // Register callback
+                registerCallback(callbackManager, object : FacebookCallback<LoginResult> {
+                    override fun onSuccess(result: LoginResult) {
+                        onLoginSuccess(result)
+                    }
+
+                    override fun onCancel() {
+                        onLoginCancel()
+                    }
+
+                    override fun onError(error: FacebookException) {
+                        onLoginError(error)
+                    }
+                })
+            }
+        }
+    )
 }
