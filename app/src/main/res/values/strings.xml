@@ -1,3 +1,7 @@
 <resources>
-    <string name="app_name">My Application</string>
+    <string name="app_name">LoginArGe</string>
+
+    <string name="facebook_app_id">YOUR_ID</string>
+    <string name="fb_login_protocol_scheme">fb-YOUR_ID-</string>
+    <string name="facebook_client_token">YOUR_CLIENT_TOKEN</string>
 </resources>
