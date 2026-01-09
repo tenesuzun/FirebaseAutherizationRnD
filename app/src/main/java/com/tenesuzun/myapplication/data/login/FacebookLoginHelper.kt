@@ -24,7 +24,7 @@ object FacebookLoginHelper {
         if (isRegistered) return
         isRegistered = true
 
-        LoginManager.Companion.getInstance().registerCallback(
+        LoginManager.getInstance().registerCallback(
             callbackManager,
             object : FacebookCallback<LoginResult> {
                 override fun onSuccess(result: LoginResult) {
@@ -64,7 +64,7 @@ object FacebookLoginHelper {
         this.onError = onError
 
         // Firebase dokümanı ile uyumlu temel permission’lar
-        LoginManager.Companion.getInstance()
+        LoginManager.getInstance()
             .logInWithReadPermissions(activity, listOf("email", "public_profile"))
     }
 
@@ -73,7 +73,7 @@ object FacebookLoginHelper {
     }
 
     fun logoutFacebook() {
-        LoginManager.Companion.getInstance().logOut()
+        LoginManager.getInstance().logOut()
     }
 
     private fun clearCallbacks() {

@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">LoginArGe</string>
 
-    <string name="facebook_app_id">YOUR_ID</string>
-    <string name="fb_login_protocol_scheme">fb-YOUR_ID-</string>
-    <string name="facebook_client_token">YOUR_CLIENT_TOKEN</string>
+    <string name="facebook_app_id">905968241777113</string>
+    <string name="fb_login_protocol_scheme">fb905968241777113</string>
+    <string name="facebook_client_token">ce5c0f900a6544d7b78da9dba29e39af</string>
 </resources>

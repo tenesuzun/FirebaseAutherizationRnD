@@ -33,7 +33,7 @@ fun AppNavGraph(
             LoginScreen(
                 viewModel = viewModel,
                 onLoginSuccess = {
-                    navController.navigate(Routes.RESULT) {
+                    navController.navigate(Routes.HOME) {
                         // geri tuşuna basınca login'e dönmesin istersen:
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
